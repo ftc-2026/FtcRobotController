@@ -73,8 +73,8 @@ public class BotrageousTeleOp extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public final int LAUNCHER_TARGET_VELOCITY = 1250; //2678 RPM
-    public final int LAUNCHER_MIN_VELOCITY = 1200; //2571 RPM
+    public final int LAUNCHER_TARGET_VELOCITY = 1350;
+    public final int LAUNCHER_MIN_VELOCITY = 1290;
 
 
     /*
@@ -198,19 +198,7 @@ public class BotrageousTeleOp extends OpMode {
          * we invert it before passing it to the function.
          */
         mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
-
-        /*
-         * Set the intake power variable to equal the right trigger, minus the left trigger.
-         * Each trigger outputs a signal from 0-1, with 0 as fully released, and 1 fully depressed.
-         * This gives us proportional control of the intake speed. The speed increases as we pull
-         * the right trigger further. It's occasionally helpful to be able to reverse the intake,
-         * so we also factor in the left trigger. If the left trigger is fully depressed,
-         * the intakePower variable will be -1. If the right trigger is fully depressed, the variable
-         * will be 1. If the driver pulls both triggers, the intake will remain off.
-         * We use this technique (creating a variable, and setting it to our control inputs) to
-         * allow us to avoid setting the same motors/servos power more than once per loop. That can
-         * create erratic behavior.
-         */
+        
         // Cross toggles the intake on/off: only on the moment it's pressed, not while held
         if (gamepad1.cross && !crossWasPressed) {
             intakeOn = !intakeOn;
@@ -226,15 +214,6 @@ public class BotrageousTeleOp extends OpMode {
         }
 
         launch();
-        intakePower = Math.max(-1, Math.min(1, intakePower));
-
-        /*
-         * Here we set our intake motor and servos to their intake power. The order of operations
-         * here is important though. The gamepad triggers define the starting point for the intake
-         * power variable in each loop of our code, but inside our launch function we also sometimes
-         * change the intake power. So we need to give our launch function a chance to modify the
-         * variable before we write it to our motor and servos.
-         */
 
         intake.setPower(intakePower);
         leftIntakeServo.setPower(intakePower);
@@ -301,12 +280,8 @@ public class BotrageousTeleOp extends OpMode {
             launcher.setVelocity(0);
         }
 
-        // While shooting, turn the intake off (Circle still reverses it to unjam)
-        if (shooting && !gamepad1.circle) {
-            intakePower = 0;
-        }
-
-        // Feed only while shooting AND the flywheel is fast enough
+        // Feed only while shooting AND the flywheel is fast enough.
+        // The intake is NOT touched here: Cross (toggle) and Circle (unjam) control it.
         if (shooting && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
             windmillServo.setPower(1);
         } else {
