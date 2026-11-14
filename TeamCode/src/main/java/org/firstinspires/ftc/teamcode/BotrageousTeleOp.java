@@ -91,7 +91,6 @@ public class BotrageousTeleOp extends OpMode {
     double intakePower;
     boolean intakeOn = false;          // is the intake switched on?
     boolean crossWasPressed = false;   // was Cross held down last loop?
-
     /*
      * Code to run ONCE when the driver hits INIT
      */
@@ -135,6 +134,16 @@ public class BotrageousTeleOp extends OpMode {
         leftBackDrive.setZeroPowerBehavior(BRAKE);
         rightBackDrive.setZeroPowerBehavior(BRAKE);
         intake.setZeroPowerBehavior(BRAKE);
+
+
+        /*
+         * Autos leave the drive motors in encoder modes. Reset them so TeleOp
+         * always drives the same way, whether or not an auto ran first.
+         */
+        leftFrontDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        rightFrontDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        leftBackDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        rightBackDrive.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         /*
          * Here we set our launcher to the RUN_USING_ENCODER runmode.
@@ -197,6 +206,8 @@ public class BotrageousTeleOp extends OpMode {
          * Note, moving the joystick forward on most gamepads results in a negative signal, so
          * we invert it before passing it to the function.
          */
+        // Square toggles slow mode on/off: only on the moment it's pressed, not while held
+
         mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         
         // Cross toggles the intake on/off: only on the moment it's pressed, not while held
