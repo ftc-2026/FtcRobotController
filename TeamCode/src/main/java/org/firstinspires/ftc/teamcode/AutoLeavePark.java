@@ -28,10 +28,10 @@ public class AutoLeavePark extends LinearOpMode {
 
     // ---- Path to the LOADING ZONE: measure these on your field ----
     // Forward = away from the wall. Strafe: positive = robot's right, negative = left.
-    static final double BLUE_FORWARD_IN = 18.0;
-    static final double BLUE_STRAFE_IN  = 0.0;
-    static final double RED_FORWARD_IN  = 18.0;
-    static final double RED_STRAFE_IN   = 0.0;
+    static final double BLUE_FORWARD_IN = 4.0;
+    static final double BLUE_STRAFE_IN  = -24.0;
+    static final double RED_FORWARD_IN  = 4.0;
+    static final double RED_STRAFE_IN   = -24.0;
     static final double LEAVE_ONLY_IN   = 18.0;   // used if no alliance is picked
 
     static final double DRIVE_POWER       = 0.4;
