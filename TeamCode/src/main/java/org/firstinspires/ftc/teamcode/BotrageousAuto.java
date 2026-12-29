@@ -16,7 +16,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 /**
  * All the plans from the auto options doc, picked from a menu during INIT.
  *
- *   A          Front launch + Park     (Plan B is Plan A with a start delay)
+ *   A          Front launch + Park
+ *   B          Plan A after a 5 to 12 second delay
  *   C          Front launch + Leave
  *   D          Leave + Park
  *   E          Leave
@@ -24,18 +25,20 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  *   G no wait  Rear launch + Park      (only if OUR raised CELL is at the parking end)
  *   H          Rear park, hold 4 POLLEN
  *
- * A, C, G and H start with the FRONT of the robot touching the wall.
+ * A, B, C, G and H start with the FRONT of the robot touching the wall.
  * D and E start with the BACK of the robot touching the wall.
  * The moves are the same for Red and Blue, so there is no alliance to pick.
  *
  * INIT menu, gamepad 1:
- *   dpad left/right = plan    dpad up/down = start delay
+ *   dpad left/right = plan
+ *   dpad up/down    = Plan B's delay, 5 to 12 s (does nothing in the other plans)
  */
 @Autonomous(name = "Botrageous Auto", group = "Botrageous", preselectTeleOp = "Botrageous TeleOp")
 public class BotrageousAuto extends LinearOpMode {
 
     // ======== 1. ROUTES: measure on your field, in inches ========
-    // In A, C, G and H, backing up moves AWAY from the wall. In D and E, forward does. Left and right are the robot's own left and right.
+    // Plan B uses Plan A's numbers.
+    // In A, B, C, G and H, backing up moves AWAY from the wall. In D and E, forward does. Left and right are the robot's own left and right.
     static final double A_BACK_OFF_WALL_IN = 4;
     static final double A_RIGHT_TO_LANE_IN = 29;
     static final double A_BACK_DOWN_LANE_IN = 85;
@@ -71,10 +74,14 @@ public class BotrageousAuto extends LinearOpMode {
     static final double MIN_POWER = 0.12;
     static final double HEADING_GAIN = 0.02;    // turn power per degree off course
     static final double MAX_HEADING_ERROR = 20; // degrees; more than this = stop, something is wrong
-    static final int MAX_DELAY_SECONDS = 8;
+
+    // ======== 5. PLAN B DELAY, in seconds ========
+    static final int B_MIN_DELAY_SECONDS = 5;   // also the default
+    static final int B_MAX_DELAY_SECONDS = 12;  // leaves time to finish parking
 
     enum Plan {
         A("A: Front launch + Park", "Red C1 / Blue D6", "FRONT on the wall"),
+        B("B: Plan A after a delay", "Red C1 / Blue D6", "FRONT on the wall"),
         C("C: Front launch + Leave", "Red C1 / Blue D6", "FRONT on the wall"),
         D("D: Leave + Park", "Red A4 / Blue F3", "BACK on the wall"),
         E("E: Leave", "Any clear wall spot", "BACK on the wall"),
@@ -97,7 +104,7 @@ public class BotrageousAuto extends LinearOpMode {
     private CRServo windmill;
     private IMU imu;
     private Plan plan = Plan.A;
-    private int delaySeconds = 0;
+    private int planBDelaySeconds = B_MIN_DELAY_SECONDS;
     private boolean offCourse = false;
     private final ElapsedTime autoTimer = new ElapsedTime();
 
@@ -109,10 +116,11 @@ public class BotrageousAuto extends LinearOpMode {
 
         autoTimer.reset();
         imu.resetYaw();
-        sleep(delaySeconds * 1000L);
+        if (plan == Plan.B) sleep(planBDelaySeconds * 1000L);
 
         switch (plan) {
             case A:
+            case B:   // same moves as A; only the delay above is different
                 launch();
                 back(A_BACK_OFF_WALL_IN);
                 right(A_RIGHT_TO_LANE_IN);
@@ -181,8 +189,10 @@ public class BotrageousAuto extends LinearOpMode {
         while (opModeInInit()) {
             if (gamepad1.dpad_right && !rightWas) plan = plans[(plan.ordinal() + 1) % plans.length];
             if (gamepad1.dpad_left && !leftWas) plan = plans[(plan.ordinal() + plans.length - 1) % plans.length];
-            if (gamepad1.dpad_up && !upWas) delaySeconds = Math.min(delaySeconds + 1, MAX_DELAY_SECONDS);
-            if (gamepad1.dpad_down && !downWas) delaySeconds = Math.max(delaySeconds - 1, 0);
+            if (plan == Plan.B) {
+                if (gamepad1.dpad_up && !upWas) planBDelaySeconds = Math.min(planBDelaySeconds + 1, B_MAX_DELAY_SECONDS);
+                if (gamepad1.dpad_down && !downWas) planBDelaySeconds = Math.max(planBDelaySeconds - 1, B_MIN_DELAY_SECONDS);
+            }
             rightWas = gamepad1.dpad_right;
             leftWas = gamepad1.dpad_left;
             upWas = gamepad1.dpad_up;
@@ -191,7 +201,7 @@ public class BotrageousAuto extends LinearOpMode {
             telemetry.addData("PLAN", plan.label);
             telemetry.addData("START TILE", plan.startTile);
             telemetry.addData("PLACEMENT", plan.placement);
-            telemetry.addData("DELAY", "%d s", delaySeconds);
+            if (plan == Plan.B) telemetry.addData("DELAY", "%d s  (dpad up/down)", planBDelaySeconds);
             if (plan == Plan.G_NO_WAIT) telemetry.addLine("ONLY if the CELL by the launcher is RAISED");
             telemetry.addData("Heading", "%.1f  (turn robot left: should go UP)", heading());
             telemetry.addData("IMU steering", USE_IMU ? "ON" : "off");
