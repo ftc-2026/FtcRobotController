@@ -14,26 +14,28 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 /**
- * The launch plans from the auto options doc, picked from a menu during INIT.
+ * All the plans from the auto options doc, picked from a menu during INIT.
  *
  *   A          Front launch + Park     (Plan B is Plan A with a start delay)
  *   C          Front launch + Leave
+ *   D          Leave + Park
+ *   E          Leave
+ *   F          Do nothing
  *   G no wait  Rear launch + Park      (only if OUR raised CELL is at the parking end)
  *   H          Rear park, hold 4 POLLEN
  *
- * Every plan starts with the FRONT of the robot touching the wall and the launcher
- * facing the HIVE. The moves are the same for Red and Blue.
+ * A, C, G and H start with the FRONT of the robot touching the wall.
+ * D and E start with the BACK of the robot touching the wall.
+ * The moves are the same for Red and Blue, so there is no alliance to pick.
  *
  * INIT menu, gamepad 1:
- *   dpad left/right = plan    dpad up/down = start delay    Cross = Blue, Circle = Red
- *
- * Plans D, E and F stay in their own files as backups.
+ *   dpad left/right = plan    dpad up/down = start delay
  */
-@Autonomous(name = "Launch Plans", group = "Botrageous", preselectTeleOp = "Botrageous TeleOp")
+@Autonomous(name = "Botrageous Auto", group = "Botrageous", preselectTeleOp = "Botrageous TeleOp")
 public class BotrageousAuto extends LinearOpMode {
 
     // ======== 1. ROUTES: measure on your field, in inches ========
-    // Backing up moves AWAY from the wall. Left and right are the robot's own left and right.
+    // In A, C, G and H, backing up moves AWAY from the wall. In D and E, forward does. Left and right are the robot's own left and right.
     static final double A_BACK_OFF_WALL_IN = 4;
     static final double A_RIGHT_TO_LANE_IN = 29;
     static final double A_BACK_DOWN_LANE_IN = 85;
@@ -41,6 +43,11 @@ public class BotrageousAuto extends LinearOpMode {
 
     static final double REAR_BACK_OFF_WALL_IN = 17;
     static final double REAR_LEFT_TO_PARK_IN = 45;
+
+    static final double D_FORWARD_OFF_WALL_IN = 4;
+    static final double D_LEFT_TO_PARK_IN = 24;
+
+    static final double E_FORWARD_IN = 18;
 
     // ======== 2. LAUNCHER: keep the same as BotrageousTeleOp ========
     static final int LAUNCHER_TARGET_VELOCITY = 1350;
@@ -66,20 +73,21 @@ public class BotrageousAuto extends LinearOpMode {
     static final double MAX_HEADING_ERROR = 20; // degrees; more than this = stop, something is wrong
     static final int MAX_DELAY_SECONDS = 8;
 
-    enum Alliance { NOT_SET, BLUE, RED }
-
     enum Plan {
-        A("A: Front launch + Park", "C1", "D6"),
-        C("C: Front launch + Leave", "C1", "D6"),
-        G_NO_WAIT("G no wait: Rear launch + Park", "C6", "D1"),
-        H("H: Rear park, hold 4 POLLEN", "C6", "D1");
+        A("A: Front launch + Park", "Red C1 / Blue D6", "FRONT on the wall"),
+        C("C: Front launch + Leave", "Red C1 / Blue D6", "FRONT on the wall"),
+        D("D: Leave + Park", "Red A4 / Blue F3", "BACK on the wall"),
+        E("E: Leave", "Any clear wall spot", "BACK on the wall"),
+        F("F: Do nothing", "Any legal spot", "Robot will not move"),
+        G_NO_WAIT("G no wait: Rear launch + Park", "Red C6 / Blue D1", "FRONT on the wall"),
+        H("H: Rear park, hold 4 POLLEN", "Red C6 / Blue D1", "FRONT on the wall");
 
-        final String label, redTile, blueTile;
+        final String label, startTile, placement;
 
-        Plan(String label, String redTile, String blueTile) {
+        Plan(String label, String startTile, String placement) {
             this.label = label;
-            this.redTile = redTile;
-            this.blueTile = blueTile;
+            this.startTile = startTile;
+            this.placement = placement;
         }
     }
 
@@ -89,7 +97,6 @@ public class BotrageousAuto extends LinearOpMode {
     private CRServo windmill;
     private IMU imu;
     private Plan plan = Plan.A;
-    private Alliance alliance = Alliance.NOT_SET;
     private int delaySeconds = 0;
     private boolean offCourse = false;
     private final ElapsedTime autoTimer = new ElapsedTime();
@@ -115,6 +122,15 @@ public class BotrageousAuto extends LinearOpMode {
             case C:
                 launch();
                 back(A_BACK_OFF_WALL_IN);
+                break;
+            case D:
+                forward(D_FORWARD_OFF_WALL_IN);
+                left(D_LEFT_TO_PARK_IN);
+                break;
+            case E:
+                forward(E_FORWARD_IN);
+                break;
+            case F:
                 break;
             case G_NO_WAIT:
                 launch();
@@ -163,8 +179,6 @@ public class BotrageousAuto extends LinearOpMode {
         Plan[] plans = Plan.values();
         boolean upWas = false, downWas = false, leftWas = false, rightWas = false;
         while (opModeInInit()) {
-            if (gamepad1.cross) alliance = Alliance.BLUE;
-            if (gamepad1.circle) alliance = Alliance.RED;
             if (gamepad1.dpad_right && !rightWas) plan = plans[(plan.ordinal() + 1) % plans.length];
             if (gamepad1.dpad_left && !leftWas) plan = plans[(plan.ordinal() + plans.length - 1) % plans.length];
             if (gamepad1.dpad_up && !upWas) delaySeconds = Math.min(delaySeconds + 1, MAX_DELAY_SECONDS);
@@ -174,13 +188,9 @@ public class BotrageousAuto extends LinearOpMode {
             upWas = gamepad1.dpad_up;
             downWas = gamepad1.dpad_down;
 
-            String tile = alliance == Alliance.RED ? plan.redTile
-                    : alliance == Alliance.BLUE ? plan.blueTile
-                    : "Red " + plan.redTile + " / Blue " + plan.blueTile;
             telemetry.addData("PLAN", plan.label);
-            telemetry.addData("ALLIANCE", alliance == Alliance.NOT_SET
-                    ? "NOT SET (Cross = Blue, Circle = Red)" : alliance.toString());
-            telemetry.addData("START TILE", tile + ", front on the wall");
+            telemetry.addData("START TILE", plan.startTile);
+            telemetry.addData("PLACEMENT", plan.placement);
             telemetry.addData("DELAY", "%d s", delaySeconds);
             if (plan == Plan.G_NO_WAIT) telemetry.addLine("ONLY if the CELL by the launcher is RAISED");
             telemetry.addData("Heading", "%.1f  (turn robot left: should go UP)", heading());
@@ -205,9 +215,10 @@ public class BotrageousAuto extends LinearOpMode {
         launcher.setVelocity(0);
     }
 
-    private void back(double inches)  { move(-inches, false); }
-    private void right(double inches) { move(inches, true); }
-    private void left(double inches)  { move(-inches, true); }
+    private void forward(double inches) { move(inches, false); }
+    private void back(double inches)    { move(-inches, false); }
+    private void right(double inches)   { move(inches, true); }
+    private void left(double inches)    { move(-inches, true); }
 
     /** Drive one straight line. Forward and right are positive. */
     private void move(double inches, boolean strafing) {
